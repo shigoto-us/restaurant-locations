@@ -719,18 +719,43 @@ ul{padding-left:18px;margin:8px 0} li{margin:4px 0}
 #view-heatmap .card h3 { margin: 0 0 10px; font-size: 1.05rem; color: var(--text); }
 #view-heatmap .shop { font-size: 14px; line-height: 1.6; color: var(--text); }
 #view-heatmap .shop .addr { color: var(--muted); margin-top: 4px; }
-#view-heatmap .filters.heatmap-toc { position: sticky; top: 52px; z-index: 18; }
-#view-heatmap .filters.heatmap-toc a.chip { text-decoration: none; color: var(--text); }
+#view-heatmap nav.filters.heatmap-toc {
+  position: sticky;
+  top: 52px;
+  z-index: 30;
+  display: block;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  margin: 12px 0 0;
+}
+#view-heatmap nav.filters.heatmap-toc .filters-inner { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#view-heatmap nav.filters.heatmap-toc a.chip { text-decoration: none; color: var(--text); }
+#view-heatmap nav.filters.heatmap-toc a.chip[aria-current="true"] {
+  background: var(--text); color: var(--bg); border-color: var(--text);
+}
+#view-heatmap #heatmap-filters {
+  position: static;
+  top: auto;
+  z-index: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
 #view-heatmap #heatmap-map, #view-heatmap #heatmap-map-oahu { height: 480px; border: var(--panel-border); border-radius: var(--radius); overflow: hidden; background: var(--card); }
 #view-heatmap #heatmap-fallback, #view-heatmap #heatmap-fallback-oahu { display: none; }
 #view-heatmap #heatmap-fallback img, #view-heatmap #heatmap-fallback-oahu img { width: 100%; height: auto; display: block; border-radius: var(--radius); border: var(--panel-border); }
 #view-heatmap .mapgrid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
-#view-heatmap .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-#view-heatmap .filters button, #view-heatmap .tabs button {
+#view-heatmap #heatmap-filters button, #view-heatmap .tabs button {
   border: 1px solid var(--line); background: var(--card); color: var(--text);
   border-radius: 999px; padding: 8px 14px; font-weight: 700;
 }
-#view-heatmap .filters button[aria-pressed="true"], #view-heatmap .tabs button[aria-selected="true"] {
+#view-heatmap #heatmap-filters button[aria-pressed="true"], #view-heatmap .tabs button[aria-selected="true"] {
   background: var(--text); color: var(--bg); border-color: var(--text);
 }
 #view-heatmap .rows { display: flex; flex-direction: column; gap: 8px; max-height: 480px; overflow: auto; }
@@ -2905,12 +2930,26 @@ CLUSTERS.forEach(function(c,i){
     +'<p class="src">出典：'+src+'</p>';
   clustersEl.appendChild(sec);
 });
-__hmId("heatmap-filters").addEventListener("click",function(e){
-  var btn=e.target.closest("button");if(!btn)return;
-  var f=btn.dataset.f;
-  document.querySelectorAll("#filters button").forEach(function(x){x.setAttribute("aria-pressed",x===btn?"true":"false")});
-  document.querySelectorAll(".row,.cluster").forEach(function(el){el.style.display=(f==="all"||el.dataset.fit===f)?"":"none"});
-});
+var filterBar=__hmId("heatmap-filters");
+if(filterBar){
+  filterBar.addEventListener("click",function(e){
+    var btn=e.target.closest("button");
+    if(!btn||!filterBar.contains(btn))return;
+    var f=btn.dataset.f;
+    filterBar.querySelectorAll("button").forEach(function(x){
+      x.setAttribute("aria-pressed",x===btn?"true":"false");
+    });
+    var inner=__hmRoot&&__hmRoot.querySelector(".heatmap-inner");
+    if(!inner)return;
+    inner.querySelectorAll(".row[data-fit],.cluster[data-fit]").forEach(function(el){
+      el.style.display=(f==="all"||el.dataset.fit===f)?"":"none";
+    });
+    var first=inner.querySelector(f==="all"?".cluster":'.cluster[data-fit="'+f+'"]');
+    if(first&&first.style.display!=="none"){
+      first.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+  });
+}
 var places=CLUSTERS.map(function(c){return{label:c.name,address:c.anchor,locality:"Honolulu",region:"HI",lat:c.lat,lng:c.lng}});
 var rowEls=Array.prototype.slice.call(rowsEl.children);
 function showFallback(){
@@ -3718,7 +3757,15 @@ function __hmById(id){return document.getElementById(id);}
     }
     var el=document.getElementById(id);
     if(!el) return;
-    var scrollOffset=window.__contractorsScrollOffset||function(){ return 120; };
+    var scrollOffset=function(){
+      if(id.indexOf('heatmap')===0){
+        var sn=document.querySelector('.site-nav');
+        var toc=document.querySelector('#view-heatmap nav.heatmap-toc');
+        return (sn?sn.getBoundingClientRect().height:52)+(toc?toc.offsetHeight:0)+16;
+      }
+      if(id.indexOf('contractors')===0&&window.__contractorsScrollOffset) return window.__contractorsScrollOffset();
+      return 120;
+    };
     function run(){
       void el.offsetHeight;
       var top=el.getBoundingClientRect().top+window.scrollY-scrollOffset();
@@ -3737,11 +3784,33 @@ function __hmById(id){return document.getElementById(id);}
     else if(id==='contractors'||id.indexOf('contractors')===0) name='contractors';
     else if(id==='heatmap'||id.indexOf('heatmap')===0) name='heatmap';
     else return;
+    ev.preventDefault();
     show(name,id);
+    updateHeatmapToc(id);
   });
-  show(viewFromHash(),(location.hash||'').replace(/^#/,''));
+  function updateHeatmapToc(hashId){
+    var toc=document.querySelector('#view-heatmap nav.heatmap-toc');
+    if(!toc) return;
+    var part='part1';
+    if(hashId==='heatmap-part3'||hashId.indexOf('heatmap-part3-')===0) part='part3';
+    else if(hashId==='heatmap-part2'||hashId.indexOf('heatmap-other-')===0) part='part2';
+    else if(hashId&&hashId.indexOf('heatmap-sources')===0) part='sources';
+    toc.querySelectorAll('a.chip').forEach(function(a){
+      var href=(a.getAttribute('href')||'').replace(/^#/,'');
+      var active=(part==='part1'&&href==='heatmap-part1')||
+        (part==='part2'&&href==='heatmap-part2')||
+        (part==='part3'&&href==='heatmap-part3')||
+        (part==='sources'&&href==='heatmap-sources-all');
+      a.setAttribute('aria-current',active?'true':'false');
+    });
+  }
+  var initialHash=(location.hash||'').replace(/^#/,'');
+  show(viewFromHash(),initialHash);
+  if(initialHash.indexOf('heatmap')===0) updateHeatmapToc(initialHash);
   window.addEventListener('hashchange',function(){
-    show(viewFromHash(),(location.hash||'').replace(/^#/,''));
+    var h=(location.hash||'').replace(/^#/,'');
+    show(viewFromHash(),h);
+    if(h.indexOf('heatmap')===0) updateHeatmapToc(h);
   });
 })();
 </script>
