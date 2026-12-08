@@ -687,7 +687,7 @@ ul{padding-left:18px;margin:8px 0} li{margin:4px 0}
 /* ----- レストラン集積・成長ビュー ----- */
 #view-heatmap {
   color: var(--text); background: var(--bg);
-  --teal: #0d9488; --teal-d: #0f766e; --coral: var(--accent);
+  --teal: #0d9488; --teal-d: #0f766e; --teal2: #14b8a6; --coral: var(--accent);
   --ink: var(--text); --sub: var(--muted); --panel: var(--card);
   --chip: var(--bg2); --navy: var(--text);
   --good: #177245; --mid: #b97a0c; --bad: #b03a2e; --gold: #d4a017;
@@ -826,9 +826,14 @@ ul{padding-left:18px;margin:8px 0} li{margin:4px 0}
   border-radius: 0; display: table-cell; font-size: inherit; white-space: nowrap;
 }
 #view-heatmap td.hm-phase, #view-heatmap th.hm-phase { text-align: left; font-weight: 600; white-space: normal; min-width: 7rem; }
-#view-heatmap .chart-box { overflow: hidden; border: var(--panel-border); border-radius: var(--radius); background: var(--card); padding: 8px; }
+#view-heatmap .chart-box { overflow: hidden; border: var(--panel-border); border-radius: var(--radius); background: var(--card); padding: 8px; color: var(--text); }
 #view-heatmap .chart-box svg { width: 100%; height: auto; display: block; }
-#view-heatmap .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--muted); margin: 8px 0; }
+#view-heatmap .chart-box .src { color: var(--muted); opacity: 1; margin-top: 10px; }
+#view-heatmap .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text); margin: 8px 0; }
+#view-heatmap .legend i { opacity: 1; }
+@media (prefers-color-scheme: dark) {
+  #view-heatmap { --teal2: #5eead4; }
+}
 #view-heatmap .src, #view-heatmap .sources { font-size: 13px; color: var(--muted); line-height: 1.65; }
 #view-heatmap .card > .src { margin-top: 10px; }
 #view-heatmap .tag.good { background: rgba(23,114,69,.14); color: var(--good); }
@@ -3028,7 +3033,24 @@ function __hmById(id){return document.getElementById(id);}
 (function(){
   var NS="http://www.w3.org/2000/svg";
   function el(name,attrs,text){var e=document.createElementNS(NS,name);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
-  function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+  function hmCss(prop, fallback){
+    var v="";
+    if(__hmRoot) v=getComputedStyle(__hmRoot).getPropertyValue(prop).trim();
+    if(!v) v=getComputedStyle(document.documentElement).getPropertyValue(prop).trim();
+    return v||fallback||"";
+  }
+  function chartColors(){
+    var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return {
+      ink: hmCss("--text", dark?"#eef3f0":"#17201c"),
+      muted: hmCss("--muted", dark?"#a7b8ae":"#5b6b62"),
+      line: hmCss("--line", dark?"#3d4a44":"#e0ddd6"),
+      teal: hmCss("--teal", "#0d9488"),
+      teal2: hmCss("--teal2", "#14b8a6"),
+      navy: hmCss("--text", dark?"#eef3f0":"#17201c"),
+      coral: hmCss("--coral", hmCss("--accent", "#c2410c"))
+    };
+  }
 
   /* --- Score chart --- */
   var scores=[
@@ -3040,7 +3062,7 @@ function __hmById(id){return document.getElementById(id);}
   function barChart(mount,data,max,unit,colorFn){
     var W=860,rowH=46,labelW=300,plotW=W-labelW-70,H=data.length*rowH+44;
     var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"presentation"});
-    var ink=css("--ink"),muted=css("--muted"),line=css("--line");
+    var cc=chartColors(),ink=cc.ink,muted=cc.muted,line=cc.line;
     for(var t=0;t<=4;t++){
       var v=max*t/4,x=labelW+plotW*t/4;
       svg.appendChild(el("line",{x1:x,y1:8,x2:x,y2:H-30,stroke:line,"stroke-width":1}));
@@ -3054,7 +3076,10 @@ function __hmById(id){return document.getElementById(id);}
     });
     __hmId(mount).appendChild(svg);
   }
-  barChart("heatmap-scoreChart",scores,10,"",function(i){return i<2?css("--teal"):(i<4?css("--teal2"):css("--navy"));});
+  barChart("heatmap-scoreChart",scores,10,"",function(i){
+    var c=chartColors();
+    return i<2?c.teal:(i<4?c.teal2:c.navy);
+  });
 
   /* --- Rent chart --- */
   var rents=[
@@ -3065,7 +3090,10 @@ function __hmById(id){return document.getElementById(id);}
     ["CBRE ストリップ型平均",3.41,"$3.41"],
     ["CBRE ホノルル郡平均",3.37,"$3.37"]
   ];
-  barChart("heatmap-rentChart",rents,12,"",function(i){return i===0?css("--coral"):css("--teal");});
+  barChart("heatmap-rentChart",rents,12,"",function(i){
+    var c=chartColors();
+    return i===0?c.coral:c.teal;
+  });
   var rentNote=document.createElement("p");rentNote.className="src";
   rentNote.textContent="単位：$/sq ft/月（NNN/CAM別）。ワイキキは2,610 sq ft物件の単価で、小規模物件の実例ではありません。";
   __hmId("heatmap-rentChart").appendChild(rentNote);
@@ -3085,7 +3113,7 @@ function __hmById(id){return document.getElementById(id);}
   function X(y){return L+(W-L-R)*(y-2020)/30;}
   function Y(v){return T+(H-T-B)*(hi-v)/(hi-lo);}
   var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"presentation"});
-  var muted=css("--muted"),line=css("--line"),ink=css("--ink");
+  var cc0=chartColors(),muted=cc0.muted,line=cc0.line;
   for(var v=lo;v<=hi;v+=5){
     svg.appendChild(el("line",{x1:L,y1:Y(v),x2:W-R,y2:Y(v),stroke:line,"stroke-width":v===100?2:1}));
     svg.appendChild(el("text",{x:L-10,y:Y(v)+5,"text-anchor":"end","font-size":13,fill:muted},String(v)));
@@ -3113,6 +3141,7 @@ function __hmById(id){return document.getElementById(id);}
 
   /* --- Growth demand-base chart (DPP interpolation, 2026=100) --- */
   (function(){
+    var cc1=chartColors(),muted=cc1.muted,line=cc1.line;
     function interp(points,year){
       for(var i=0;i<points.length-1;i++){
         var a=points[i],b=points[i+1];
